@@ -2,6 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "garmin-mcp2",
   "main": "src/index.ts",
+  "workers_dev": true,
+  "preview_urls": false,
   "compatibility_date": "2026-10-01",
   // Client ID Metadata Documents make the OAuth library fetch client-supplied URLs;
   // this flag stops those fetches from reaching private addresses.
