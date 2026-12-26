@@ -42,6 +42,7 @@ A read-only remote [MCP](https://modelcontextprotocol.io) server that connects C
 | `garmin_search_activities` | Compact activity rows: distance, pace/speed, HR, cadence, power, elevation, training effect, training load |
 | `garmin_get_activity` | One activity in full, with splits |
 | `garmin_get_profile` | Units, time zone and heart rate zones |
+| `map_tiles` | OpenStreetMap images for drawing a street map behind a route |
 | `garmin_api_get` | Read-only GET on any Personal API path (escape hatch) |
 
 All tools are annotated `readOnlyHint: true`.

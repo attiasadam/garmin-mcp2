@@ -46,6 +46,12 @@ const jwt = (exp: number) =>
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(input instanceof Request ? input.url : String(input));
+  if (url.hostname === 'tile.openstreetmap.org') {
+    const named = (new Headers(init?.headers).get('User-Agent') ?? '').includes('garmin-mcp2');
+    return named && url.pathname === '/15/1/2.png'
+      ? new Response(new Uint8Array([137, 80, 78, 71]), { headers: { 'Content-Type': 'image/png' } })
+      : new Response('no', { status: 404 });
+  }
   if (url.hostname !== 'personal.connectapi.garmin.com') return realFetch(input as RequestInfo, init);
   garminCalls.push(`${init?.method ?? 'GET'} ${url.pathname}${url.search}`);
   const auth = new Headers(init?.headers).get('Authorization') ?? '';
@@ -286,6 +292,14 @@ describe('MCP', () => {
     expect(file.bytes).toBe(70000);
     expect(atob(file.file_base64).charCodeAt(69999)).toBe(69999 % 256);
     expect((await read(3)).no_data).toBe(true);
+  });
+
+  test('map tiles come back as images, and only valid ones are asked for', async () => {
+    const ask = async (tiles: unknown) => (await rpc('tools/call', { name: 'map_tiles', arguments: { tiles } })).body.result;
+    expect(JSON.parse((await ask(['15/1/2', '15/1/3'])).content[0].text).tiles).toEqual({ '15/1/2': 'iVBORw==', '15/1/3': null });
+    expect((await ask(['15/99999/2'])).isError).toBe(true);
+    expect((await ask(['../x'])).isError).toBe(true);
+    expect((await ask(Array(13).fill('15/1/2'))).isError).toBe(true);
   });
 
   test('raw reader refuses the token endpoint', async () => {

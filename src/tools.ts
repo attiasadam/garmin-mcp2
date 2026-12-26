@@ -10,6 +10,7 @@
  */
 import { InputError, parseDate, resolveRange, today } from './dates';
 import type { GarminClient } from './garmin';
+import { mapTiles } from './map';
 
 type Args = Record<string, unknown>;
 type Json = Record<string, unknown>;
@@ -495,6 +496,23 @@ export const TOOLS: ToolDefinition[] = [
       }
       const data = await ctx.garmin.get(path, params);
       return data === null ? { no_data: true } : compact(data, args.include_samples === true);
+    },
+  },
+  {
+    name: 'map_tiles',
+    title: 'Street map images',
+    description:
+      'OpenStreetMap images for drawing a street map behind an activity\'s route in a page. Takes up to 12 tiles as "zoom/x/y" and returns each as a base64 PNG. Not Garmin data; show "© OpenStreetMap contributors" with it.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tiles: { type: 'array', items: { type: 'string', pattern: '^\\d{1,2}/\\d+/\\d+$' }, minItems: 1, maxItems: 12, description: 'Tiles in view, as "zoom/x/y".' },
+      },
+      required: ['tiles'],
+      additionalProperties: false,
+    },
+    async run(args) {
+      return mapTiles(args.tiles);
     },
   },
 ];
