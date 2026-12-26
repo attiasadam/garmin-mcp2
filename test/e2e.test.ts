@@ -86,6 +86,12 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (url.pathname === '/wellness-service/wellness/dailyHeartRate') {
     return body({ restingHeartRate: 50, heartRateValues: Array.from({ length: 720 }, (_, i) => [i, 60]) });
   }
+  if (url.pathname === '/download-service/files/activity/2') {
+    // Garmin answers 406 when only JSON is accepted here.
+    return new Headers(init?.headers).get('Accept') === '*/*'
+      ? new Response(new Uint8Array(70000).map((_, i) => i % 256))
+      : new Response('NotAcceptableException', { status: 406 });
+  }
   return new Response('not found', { status: 404 });
 }) as typeof fetch;
 
@@ -271,6 +277,15 @@ describe('MCP', () => {
     const { body } = await rpc('tools/call', { name: 'garmin_get_hrv_summaries', arguments: { days: 400 } });
     expect(body.result.isError).toBe(true);
     expect(body.result.content[0].text).toContain('at most 365');
+  });
+
+  test('raw reader returns an activity recording as base64', async () => {
+    const read = async (id: number) =>
+      JSON.parse((await rpc('tools/call', { name: 'garmin_api_get', arguments: { path: `/download-service/files/activity/${id}` } })).body.result.content[0].text);
+    const file = await read(2);
+    expect(file.bytes).toBe(70000);
+    expect(atob(file.file_base64).charCodeAt(69999)).toBe(69999 % 256);
+    expect((await read(3)).no_data).toBe(true);
   });
 
   test('raw reader refuses the token endpoint', async () => {

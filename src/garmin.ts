@@ -13,6 +13,7 @@ const TOKEN_PATH = '/personalapitoken-service/personal-api/personal-api-key/toke
 const REFRESH_WINDOW_S = 60 * 60;
 const TIMEOUT_MS = 30_000;
 const ERROR_DETAIL_MAX = 200;
+const FILE_MAX_BYTES = 3_000_000;
 
 export class GarminError extends Error {
   constructor(
@@ -73,6 +74,23 @@ export class GarminClient {
     }
   }
 
+  /** GET a binary file, such as an activity's original recording (a zip with a FIT file). Returns null when there is none. */
+  async getFile(path: string): Promise<{ file_base64: string; bytes: number } | null> {
+    const url = new URL(path, BASE_URL);
+    let response = await this.send(url, await this.bearer(false), '*/*');
+    if (response.status === 401) response = await this.send(url, await this.bearer(true), '*/*');
+    if (response.status === 204 || response.status === 404) return null;
+    if (response.status === 429) throw new GarminError('Garmin rate limit reached (HTTP 429). Try again later.', 429);
+    if (!response.ok) {
+      throw new GarminError(`Garmin answered HTTP ${response.status}: ${await safeDetail(response)}`, response.status);
+    }
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length > FILE_MAX_BYTES) throw new GarminError('The file is too large to return.');
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return { file_base64: btoa(binary), bytes: bytes.length };
+  }
+
   /** Fetch a long range in windows the endpoint accepts and concatenate the rows. */
   async ranged(
     start: string,
@@ -89,10 +107,10 @@ export class GarminClient {
     return rows;
   }
 
-  private async send(url: URL, token: string): Promise<Response> {
+  private async send(url: URL, token: string, accept = 'application/json'): Promise<Response> {
     try {
       return await fetch(url, {
-        headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+        headers: { Accept: accept, Authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch (error) {

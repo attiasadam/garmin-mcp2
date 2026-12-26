@@ -463,7 +463,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'garmin_api_get',
     title: 'Raw Personal API read',
     description:
-      'Read-only GET on any Garmin Personal API path, for endpoints without a dedicated tool (e.g. /usersummary-service/stats/steps/daily/{start}/{end}, /fitnessage-service/fitnessage/v2/{date}, /wellness-service/wellness/daily/spo2acclimation/{date}, /usersummary-service/stats/hydration/daily/{start}/{end}). Paths are listed in Garmin\'s Personal API Swagger.',
+      'Read-only GET on any Garmin Personal API path, for endpoints without a dedicated tool (e.g. /usersummary-service/stats/steps/daily/{start}/{end}, /fitnessage-service/fitnessage/v2/{date}, /wellness-service/wellness/daily/spo2acclimation/{date}, /usersummary-service/stats/hydration/daily/{start}/{end}). /download-service/files/activity/{id} returns the original recording as a base64 zip (file_base64). Paths are listed in Garmin\'s Personal API Swagger.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -484,6 +484,9 @@ export const TOOLS: ToolDefinition[] = [
         throw new InputError('path must be a plain API path such as /hrv-service/hrv/2026-10-20');
       }
       if (path.startsWith('/personalapitoken-service')) throw new InputError('The token endpoint is not available.');
+      if (/^\/download-service\/files\/activity\/\d+$/.test(path)) {
+        return (await ctx.garmin.getFile(path)) ?? { no_data: true };
+      }
       const params: Record<string, string | number | boolean> = {};
       if (args.params && typeof args.params === 'object') {
         for (const [key, value] of Object.entries(args.params as Json)) {
